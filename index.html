@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Магазин</title>
+  <!-- Обязательный скрипт Telegram -->
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <style>
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: var(--tg-theme-bg-color, #fff);
+      color: var(--tg-theme-text-color, #000);
+      padding: 16px;
+      margin: 0;
+    }
+    .card {
+      border: 1px solid #ccc;
+      border-radius: 12px;
+      padding: 16px;
+      margin-bottom: 16px;
+    }
+    .colors { display: flex; gap: 8px; margin: 12px 0; }
+    .color-btn {
+      padding: 8px 12px;
+      border: 1px solid #888;
+      border-radius: 8px;
+      background: transparent;
+      color: inherit;
+      cursor: pointer;
+    }
+    .color-btn.active {
+      background-color: var(--tg-theme-button-color, #3390ec);
+      color: var(--tg-theme-button-text-color, #fff);
+      border-color: transparent;
+    }
+    .buy-btn {
+      width: 100%;
+      padding: 12px;
+      border: none;
+      border-radius: 8px;
+      background-color: var(--tg-theme-button-color, #3390ec);
+      color: var(--tg-theme-button-text-color, #fff);
+      font-size: 16px;
+      font-weight: bold;
+      cursor: pointer;
+    }
+    .buy-btn:disabled {
+      opacity: 0.4;
+      cursor: not-allowed;
+    }
+  </style>
+</head>
+<body>
+
+  <div class="card">
+    <h3>Компрессионная футболка</h3>
+    <p>Цена: 1200 грн</p>
+    
+    <div class="colors" id="color-options">
+      <button class="color-btn" onclick="selectColor('Черный', this)">Черный</button>
+      <button class="color-btn" onclick="selectColor('Белый', this)">Белый</button>
+      <button class="color-btn" onclick="selectColor('Серый', this)">Серый</button>
+    </div>
+
+    <button class="buy-btn" id="buy-btn" disabled onclick="buyItem()">Выберите цвет</button>
+  </div>
+
+  <script>
+    const tg = window.Telegram.WebApp;
+    tg.expand(); // Разворачивает окно на весь экран
+
+    let selectedColor = null;
+    const productName = "Компрессионная футболка";
+    const myUsername = "Delta_anime"; // <-- ВПИШИ СВОЙ НИК СЮДА
+
+    function selectColor(color, btnElement) {
+      selectedColor = color;
+      
+      // Подсветка выбранной кнопки
+      document.querySelectorAll('.color-btn').forEach(b => b.classList.remove('active'));
+      btnElement.classList.add('active');
+
+      // Активация кнопки Купить
+      const buyBtn = document.getElementById('buy-btn');
+      buyBtn.disabled = false;
+      buyBtn.innerText = `Купить (${color})`;
+    }
+
+    function buyItem() {
+      if (!selectedColor) return;
+      
+      // Заготовленное сообщение
+      const message = `Привет! Хочу заказать: ${productName}, цвет: ${selectedColor}.`;
+      // Кодируем текст для ссылки и открываем чат
+      const url = `https://t.me/${myUsername}?text=${encodeURIComponent(message)}`;
+      
+      tg.openTelegramLink(url);
+    }
+  </script>
+</body>
+</html>
