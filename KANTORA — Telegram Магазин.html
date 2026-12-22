@@ -1,0 +1,1317 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>KANTORA — Магазин</title>
+  <!-- Підключення Telegram WebApp SDK -->
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <!-- Подключение Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Шрифт Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', '-apple-system', 'BlinkMacSystemFont', 'sans-serif'],
+          },
+          colors: {
+            brand: {
+              dark: '#111827',
+              bg: '#F8F9FA',
+              border: '#E5E7EB',
+              muted: '#6B7280',
+            }
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    * {
+      -webkit-tap-highlight-color: transparent;
+      box-sizing: border-box;
+    }
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: #09090B;
+      color: #F9FAFB;
+      margin: 0;
+      padding: 0;
+      overflow-x: hidden;
+    }
+    /* Плавные скроллбары */
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+    /* Анимации */
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .animate-fade {
+      animation: fadeIn 0.22s ease-out forwards;
+    }
+  </style>
+</head>
+<body class="bg-[#09090B] text-[#F9FAFB] antialiased select-none">
+
+  <!-- Конфігурація магазину (легко редагується) -->
+  <script>
+    const STORE_CONFIG = {
+      storeName: "KANTORA",
+      managerUsername: "Delta_anime", // Замініть на ваш @username у Telegram для прийому замовлень
+      channelId: "1912131718",            // ID вашого каналу
+      currency: "ГРН"
+    };
+  </script>
+
+  <!-- Головний застосунок -->
+  <div id="app" class="min-h-screen flex flex-col max-w-5xl mx-auto bg-[#09090B] relative pb-20">
+    
+    <!-- Верхня закріплена шапка (темна тема) -->
+    <header id="main-header" class="sticky top-0 z-30 bg-[#121215]/95 backdrop-blur-md border-b border-zinc-800 px-4 h-14 flex items-center justify-between">
+      <div class="w-16 flex items-center">
+        <!-- Кнопка пошуку в шапці -->
+        <button onclick="toggleSearch()" aria-label="Пошук" class="p-2 -ml-2 text-zinc-100 hover:bg-zinc-800 rounded-full transition">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+            <circle cx="11" cy="11" r="7"></circle>
+            <path stroke-linecap="round" d="M20 20l-3.5-3.5"></path>
+          </svg>
+        </button>
+      </div>
+
+      <!-- Логотип по центру -->
+      <button onclick="switchTab('shop')" class="text-xl font-extrabold tracking-tight uppercase text-white">
+        M0rok
+      </button>
+
+      <!-- Іконки справа: Профіль та Кошик -->
+      <div class="w-16 flex items-center justify-end gap-1">
+        <button onclick="switchTab('profile')" aria-label="Профіль" class="p-2 text-zinc-100 hover:bg-zinc-800 rounded-full transition">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24">
+            <circle cx="12" cy="8" r="4"></circle>
+            <path stroke-linecap="round" d="M5 20c1.5-3.5 4.2-5 7-5s5.5 1.5 7 5"></path>
+          </svg>
+        </button>
+        <button onclick="switchTab('cart')" aria-label="Кошик" class="p-2 -mr-2 text-zinc-100 hover:bg-zinc-800 rounded-full transition relative">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M3 4h2l2.4 10.2a1 1 0 001 .8h8.8a1 1 0 00.97-.76L20 7H6"></path>
+            <circle cx="9.5" cy="19.5" r="1.25"></circle>
+            <circle cx="17.5" cy="19.5" r="1.25"></circle>
+          </svg>
+          <span id="header-cart-badge" class="hidden absolute top-1 right-0.5 min-w-[17px] h-[17px] px-1 rounded-full bg-white text-black text-[10px] font-bold flex items-center justify-center">0</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Висувний рядок пошуку -->
+    <div id="search-bar-container" class="hidden bg-[#121215] border-b border-zinc-800 px-4 py-2.5">
+      <div class="relative flex items-center">
+        <svg class="w-4 h-4 text-zinc-400 absolute left-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <circle cx="11" cy="11" r="7"></circle>
+          <path stroke-linecap="round" d="M20 20l-3.5-3.5"></path>
+        </svg>
+        <input id="search-input" type="text" oninput="handleSearch(this.value)" placeholder="Пошук за назвою або артикулом (наприклад, AirPods, Dyson)..." class="w-full bg-[#18181B] border border-zinc-800 rounded-xl pl-10 pr-9 py-2 text-sm text-white placeholder-zinc-500 focus:outline-none focus:border-zinc-500" />
+        <button onclick="clearSearch()" class="absolute right-2.5 p-1 text-zinc-400 hover:text-white">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" d="M6 18L18 6M6 6l12 12"></path>
+          </svg>
+        </button>
+      </div>
+    </div>
+
+    <!-- Основний контент вкладок -->
+    <main id="main-content" class="flex-1">
+      <!-- Рендериться динамічно через JS -->
+    </main>
+
+    <!-- Нижня навігаційна панель (5 вкладок з Профілем) -->
+    <nav id="bottom-nav" class="fixed bottom-0 left-0 right-0 z-30 bg-[#121215]/95 backdrop-blur-md border-t border-zinc-800">
+      <div class="max-w-5xl mx-auto grid grid-cols-5 h-16">
+        <button onclick="switchTab('shop')" data-tab="shop" class="nav-btn flex flex-col items-center justify-center gap-1 text-white transition">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M3 9l1.5-5h15L21 9M3 9h18M3 9v10a1 1 0 001 1h16a1 1 0 001-1V9M9 20v-6h6v6"></path>
+          </svg>
+          <span class="text-[11px] font-medium">Магазин</span>
+        </button>
+
+        <button onclick="switchTab('filters')" data-tab="filters" class="nav-btn flex flex-col items-center justify-center gap-1 text-zinc-500 transition">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24">
+            <path stroke-linecap="round" d="M4 7h16M7 12h10M10 17h4"></path>
+          </svg>
+          <span class="text-[11px] font-medium">Фільтри</span>
+        </button>
+
+        <button onclick="switchTab('favorites')" data-tab="favorites" class="nav-btn flex flex-col items-center justify-center gap-1 text-zinc-500 transition relative">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 20.5s-7-4.5-9-9.2C1.4 7.6 4.2 4.5 7.5 4.5c2 0 3.7 1.1 4.5 2.7.8-1.6 2.5-2.7 4.5-2.7 3.3 0 6.1 3.1 4.5 6.8-2 4.7-9 9.2-9 9.2z"></path>
+          </svg>
+          <span id="nav-fav-dot" class="hidden absolute top-2.5 right-1/3 w-2 h-2 rounded-full bg-red-500"></span>
+          <span class="text-[11px] font-medium">Обране</span>
+        </button>
+
+        <button onclick="switchTab('cart')" data-tab="cart" class="nav-btn flex flex-col items-center justify-center gap-1 text-zinc-500 transition relative">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M3 4h2l2.4 10.2a1 1 0 001 .8h8.8a1 1 0 00.97-.76L20 7H6"></path>
+            <circle cx="9.5" cy="19.5" r="1.25"></circle>
+            <circle cx="17.5" cy="19.5" r="1.25"></circle>
+          </svg>
+          <span id="nav-cart-badge" class="hidden absolute top-1.5 right-1/3 min-w-[16px] h-[16px] px-1 rounded-full bg-white text-black text-[10px] font-bold flex items-center justify-center">0</span>
+          <span class="text-[11px] font-medium">Кошик</span>
+        </button>
+
+        <button onclick="switchTab('profile')" data-tab="profile" class="nav-btn flex flex-col items-center justify-center gap-1 text-zinc-500 transition">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24">
+            <circle cx="12" cy="8" r="4"></circle>
+            <path stroke-linecap="round" d="M5 20c1.5-3.5 4.2-5 7-5s5.5 1.5 7 5"></path>
+          </svg>
+          <span class="text-[11px] font-medium">Профіль</span>
+        </button>
+      </div>
+    </nav>
+  </div>
+
+  <!-- Повноекранна сторінка товару -->
+  <div id="product-modal" class="hidden fixed inset-0 z-50 bg-[#09090B] overflow-y-auto">
+    <div id="product-modal-content" class="max-w-4xl mx-auto min-h-screen flex flex-col bg-[#09090B] pb-10">
+      <!-- Рендериться при відкритті картки товару -->
+    </div>
+  </div>
+
+  <!-- Спливаюче повідомлення (Toast) замість alert() -->
+  <div id="toast" class="fixed bottom-20 left-1/2 -translate-x-1/2 z-50 pointer-events-none opacity-0 transition-all duration-200 transform translate-y-2">
+    <div class="bg-zinc-900 border border-zinc-700 text-white text-xs sm:text-sm font-medium px-4 py-2.5 rounded-xl shadow-lg flex items-center gap-2 whitespace-nowrap">
+      <svg class="w-4 h-4 text-emerald-400 shrink-0" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"></path>
+      </svg>
+      <span id="toast-text">Додано до кошика</span>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================================
+    // 2. ПОВНИЙ КАТАЛОГ ТОВАРІВ (17 ПОЗИЦІЙ, УКРАЇНСЬКОЮ МОВОЮ)
+    // =========================================================================
+    const PRODUCTS = [
+      {
+        id: "0001",
+        code: "0001",
+        name: "AirPods MAX GEN 2 / FULL",
+        category: "Навушники",
+        svgType: "airpods-max",
+        images: [],
+        retailPrice: 8000,
+        postPath: "c/1912131718/996",
+        colors: [
+          { name: "Midnight (Чорний)", hex: "#1F2937" },
+          { name: "Starlight (Срібло)", hex: "#E5E7EB" }
+        ],
+        variants: [],
+        description: "Повнорозмірні навушники AirPods MAX GEN 2 (FULL версія).\n\n• Алюмінієві чаші з оригінальним гравіюванням\n• Активне шумоподавлення (ANC) та режим прозорості\n• Просторове аудіо з відстеженням рухів голови\n• Повний комплект із чохлом Smart Case та кабелем"
+      },
+      {
+        id: "0002",
+        code: "0002",
+        name: "AirPods MAX / LUX VERSION",
+        category: "Навушники",
+        svgType: "airpods-max",
+        images: [],
+        retailPrice: 7500,
+        postPath: "c/1912131718/885",
+        colors: [
+          { name: "Чорний", hex: "#1F2937" },
+          { name: "Сріблястий", hex: "#E5E7EB" }
+        ],
+        variants: [],
+        description: "Люкс версія повнорозмірних навушників AirPods MAX.\n\n• Якісне об'ємне звучання з глибоким басом\n• Плавне коліщатко Digital Crown для регулювання гучності\n• Анімація підключення до iPhone та відображення в налаштуваннях"
+      },
+      {
+        id: "0003",
+        code: "0003",
+        name: "AirPods Pro 3",
+        category: "Навушники",
+        svgType: "airpods-pro",
+        images: [],
+        retailPrice: 3500,
+        postPath: "c/1912131718/1057",
+        colors: [],
+        variants: [],
+        description: "Новітнє покоління AirPods Pro 3.\n\n• Покращене активне шумоподавлення та адаптивний звук\n• Сенсорне керування гучністю прямо на ніжці\n• Динамік у кейсі та підтримка MagSafe"
+      },
+      {
+        id: "0004",
+        code: "0004",
+        name: "AirPods Pro 2 (Lightning)",
+        category: "Навушники",
+        svgType: "airpods-pro",
+        images: [],
+        retailPrice: 3190,
+        postPath: "c/1912131718/420",
+        colors: [],
+        variants: [
+          { label: "З шумоподавленням 100%", retailPrice: 3190 },
+          { label: "Без шумоподавлення", retailPrice: 1490 }
+        ],
+        description: "AirPods Pro 2 з роз'ємом Lightning. Доступні у двох версіях на вибір.\n\n• Оригінальна анімація при відкритті кейсу\n• Змінні амбушюри в комплекті (XS, S, M, L)\n• Чудовий мікрофон для розмов"
+      },
+      {
+        id: "0005",
+        code: "0005",
+        name: "AirPods Pro 2 (Type-C)",
+        category: "Навушники",
+        svgType: "airpods-pro",
+        images: [],
+        retailPrice: 3200,
+        postPath: "c/1912131718/917",
+        colors: [],
+        variants: [],
+        description: "AirPods Pro 2 із сучасним роз'ємом USB Type-C.\n\n• Робоче шумоподавлення та режим прозорості 100%\n• Кабель Type-C у плетеному обплетенні в комплекті\n• До 6 годин роботи на одному заряді"
+      },
+      {
+        id: "0006",
+        code: "0006",
+        name: "AirPods Pro",
+        category: "Навушники",
+        svgType: "airpods-pro",
+        images: [],
+        retailPrice: 2490,
+        postPath: "c/1912131718/175",
+        colors: [],
+        variants: [],
+        description: "Класичні внутрішньоканальні навушники AirPods Pro.\n\n• Комфортна посадка та чистий звук\n• Підтримка бездротової зарядки кейсу\n• Швидке підключення до iOS та Android"
+      },
+      {
+        id: "0007",
+        code: "0007",
+        name: "AirPods 4",
+        category: "Навушники",
+        svgType: "airpods-classic",
+        images: [],
+        retailPrice: 3190,
+        postPath: "c/1912131718/1001",
+        colors: [],
+        variants: [
+          { label: "З шумоподавленням", retailPrice: 3190 },
+          { label: "Без шумоподавлення", retailPrice: 2190 }
+        ],
+        description: "Оновлені вкладиші AirPods 4 в ультракомпактному кейсі.\n\n• Покращена ергономіка для щоденного носіння\n• Зарядка через порт Type-C\n• Вибір версії з активним шумоподавленням або стандартної"
+      },
+      {
+        id: "0008",
+        code: "0008",
+        name: "AirPods 3",
+        category: "Навушники",
+        svgType: "airpods-classic",
+        images: [],
+        retailPrice: 2290,
+        postPath: "c/1912131718/176",
+        colors: [],
+        variants: [],
+        description: "Популярні навушники-вкладиші AirPods 3.\n\n• Просторове звучання та захист від вологи\n• Керування натисканням на ніжку навушника\n• До 30 годин роботи з урахуванням зарядного футляра"
+      },
+      {
+        id: "0009",
+        code: "0009",
+        name: "AirPods 2",
+        category: "Навушники",
+        svgType: "airpods-classic",
+        images: [],
+        retailPrice: 1990,
+        postPath: "c/1912131718/303",
+        colors: [],
+        variants: [],
+        description: "Легендарні класичні навушники AirPods 2.\n\n• Перевірена часом форма вкладишів\n• Миттєве автопідключення при відкритті кришки\n• Чистий звук та стабільний зв'язок Bluetooth"
+      },
+      {
+        id: "0010",
+        code: "0010",
+        name: "Apple Watch Series 9",
+        category: "Годинники",
+        svgType: "watch-series",
+        images: [],
+        retailPrice: 3190,
+        postPath: "c/1912131718/969",
+        colors: [
+          { name: "Чорний", hex: "#111827" },
+          { name: "Сріблястий", hex: "#D1D5DB" }
+        ],
+        variants: [
+          { label: "41mm", retailPrice: 3190 },
+          { label: "45mm", retailPrice: 3190 }
+        ],
+        description: "Смарт-годинник Apple Watch Series 9.\n\n• Яскравий безрамковий дисплей із плавною анімацією\n• Прийом дзвінків, сповіщення з месенджерів, пульсометр\n• Магнітна бездротова зарядка в комплекті"
+      },
+      {
+        id: "0011",
+        code: "0011",
+        name: "Apple Watch ULTRA 2 (49mm)",
+        category: "Годинники",
+        svgType: "watch-ultra",
+        images: [],
+        retailPrice: 3290,
+        postPath: "c/1912131718/1006",
+        colors: [
+          { name: "Чорний", hex: "#111827" },
+          { name: "Срібний", hex: "#D1D5DB" }
+        ],
+        variants: [
+          { label: "49mm", retailPrice: 3290 }
+        ],
+        description: "Захищений смарт-годинник Apple Watch ULTRA 2 (49mm).\n\n• Титановий корпус 49 мм із фіксаторами ремінця та болтами на кришці\n• Активна кнопка дії Action Button\n• Спортивні режими, компас, дзвінки та сповіщення"
+      },
+      {
+        id: "0012",
+        code: "0012",
+        name: "Apple Watch Series 10",
+        category: "Годинники",
+        svgType: "watch-series",
+        images: [],
+        retailPrice: 3590,
+        postPath: "c/1912131718/1028",
+        colors: [
+          { name: "Jet Black", hex: "#111827" },
+          { name: "Silver", hex: "#D1D5DB" }
+        ],
+        variants: [
+          { label: "42mm", retailPrice: 3590 },
+          { label: "46mm", retailPrice: 3590 }
+        ],
+        description: "Тонкий корпус та збільшений дисплей Apple Watch Series 10.\n\n• Доступні у розмірах 42mm та 46mm\n• Безліч циферблатів у додатку\n• Висока автономність та плавний інтерфейс"
+      },
+      {
+        id: "0013",
+        code: "0013",
+        name: "Apple Watch Series 11",
+        category: "Годинники",
+        svgType: "watch-series",
+        images: [],
+        retailPrice: 4190,
+        postPath: "c/1912131718/1099",
+        colors: [
+          { name: "Чорний", hex: "#111827" },
+          { name: "Срібло", hex: "#D1D5DB" }
+        ],
+        variants: [
+          { label: "42mm", retailPrice: 4190 },
+          { label: "46mm", retailPrice: 4190 }
+        ],
+        description: "Новітня серія смарт-годинників Apple Watch Series 11.\n\n• Максимально плавний OLED-екран 120Hz\n• Розширений моніторинг здоров'я та тренувань\n• Повна сумісність з iOS та Android"
+      },
+      {
+        id: "0014",
+        code: "0014",
+        name: "Dyson HD08 Premium",
+        category: "Дайсони",
+        svgType: "dyson-hd08",
+        images: [],
+        retailPrice: 7990,
+        postPath: "c/1912131718/1022",
+        colors: [
+          { name: "Рожевий з сірим", hex: "#EC4899", accent: "#4B5563" },
+          { name: "Золотий з синім", hex: "#D97706", accent: "#1E3A8A" },
+          { name: "Золотий з сірим", hex: "#D97706", accent: "#4B5563" },
+          { name: "Чорний з сірим", hex: "#111827", accent: "#4B5563" }
+        ],
+        variants: [],
+        description: "Професійний фен Dyson Supersonic HD08 Premium.\n\n• 5 магнітних насадок у комплекті (включно з насадкою для неслухняного волосся)\n• 3 швидкості потоку та 4 температурні режими\n• Контроль температури повітря для захисту волосся від перегріву"
+      },
+      {
+        id: "0015",
+        code: "0015",
+        name: "Dyson Airstrait Premium",
+        category: "Дайсони",
+        svgType: "dyson-airstrait",
+        images: [],
+        retailPrice: 8690,
+        postPath: "c/1912131718/1037",
+        colors: [
+          { name: "Берлінська лазур / Мідь", hex: "#D97706" },
+          { name: "Нікель / Мідь", hex: "#9CA3AF" }
+        ],
+        variants: [],
+        description: "Випрямляч Dyson Airstrait Premium — вирівнювання повітрям без гарячих пластин.\n\n• Сушить та вирівнює одночасно без термічного пошкодження\n• Інформативний РК-дисплей з вибором режимів (вологе/сухе волосся)\n• Стильний термокилимок у комплекті"
+      },
+      {
+        id: "0016",
+        code: "0016",
+        name: "Dyson HS05 Стайлер",
+        category: "Дайсони",
+        svgType: "dyson-styler",
+        images: [],
+        retailPrice: 14490,
+        postPath: "c/1912131718/1053",
+        colors: [
+          { name: "Фуксія / Нікель", hex: "#EC4899" },
+          { name: "Синій / Мідь", hex: "#1E3A8A" }
+        ],
+        variants: [],
+        description: "Мультистайлер Dyson Airwrap Complete Long HS05.\n\n• Ефект Коанда для завивки, випрямлення та надання об'єму\n• Повний набір подовжених насадок та фірмовий кейс для зберігання\n• Холодний обдув для фіксації укладки"
+      },
+      {
+        id: "0017",
+        code: "0017",
+        name: "Dyson HS09 Coanda 2x Стайлер",
+        category: "Дайсони",
+        svgType: "dyson-styler",
+        images: [],
+        retailPrice: 16990,
+        postPath: "c/1912131718/1202",
+        colors: [
+          { name: "Рожеве золото", hex: "#F472B6" },
+          { name: "Керамічний / Топаз", hex: "#D97706" }
+        ],
+        variants: [],
+        description: "Флагманський стайлер нового покоління Dyson HS09 Coanda 2x.\n\n• Посилений повітряний потік Coanda 2x для ще швидшої та стійкішої укладки\n• Оновлений комплект інтелектуальних насадок\n• Преміальний презентаційний футляр"
+      }
+    ];
+
+    // =========================================================================
+    // 3. СТАН ЗАСТОСУНКУ (STATE)
+    // =========================================================================
+    let state = {
+      activeTab: 'shop',        // 'shop' | 'filters' | 'favorites' | 'cart' | 'profile'
+      selectedCategory: 'Всі',  // 'Всі' | 'Навушники' | 'Годинники' | 'Дайсони'
+      searchQuery: '',
+      sortBy: 'default',        // 'default' | 'price-asc' | 'price-desc'
+      maxPriceFilter: 20000,
+      favorites: JSON.parse(localStorage.getItem('kantora_favs') || '[]'),
+      cart: JSON.parse(localStorage.getItem('kantora_cart') || '[]'),
+      orders: JSON.parse(localStorage.getItem('kantora_orders') || '[]'),
+      managerUsername: STORE_CONFIG.managerUsername,
+      customer: JSON.parse(localStorage.getItem('kantora_customer') || '{"name":"","phone":"","delivery":"","comment":""}'),
+      activeProduct: null,
+      selectedColorIdx: 0,
+      selectedVariantIdx: 0,
+      selectedThumbIdx: 0
+    };
+
+    // Ініціалізація Telegram WebApp API
+    const tg = window.Telegram && window.Telegram.WebApp ? window.Telegram.WebApp : null;
+    if (tg) {
+      tg.ready();
+      tg.expand();
+      if (tg.setHeaderColor) tg.setHeaderColor('#09090B');
+      if (tg.setBackgroundColor) tg.setBackgroundColor('#09090B');
+      if (tg.initDataUnsafe && tg.initDataUnsafe.user && !state.customer.name) {
+        const u = tg.initDataUnsafe.user;
+        state.customer.name = [u.first_name, u.last_name].filter(Boolean).join(' ');
+      }
+    }
+
+    function saveState() {
+      localStorage.setItem('kantora_favs', JSON.stringify(state.favorites));
+      localStorage.setItem('kantora_cart', JSON.stringify(state.cart));
+      localStorage.setItem('kantora_orders', JSON.stringify(state.orders));
+      localStorage.setItem('kantora_customer', JSON.stringify(state.customer));
+      updateBadges();
+    }
+
+    function formatPrice(num) {
+      return Number(num).toLocaleString('uk-UA').replace(/,/g, ' ');
+    }
+
+    function buildTelegramUrl(path) {
+      return ['https:/', 't.me', path].join('/');
+    }
+
+    function renderProductMedia(product, colorHex, accentHex, angle = 0, imgIdx = 0) {
+      if (product.images && product.images.length > 0 && product.images[imgIdx]) {
+        return `<img src="${product.images[imgIdx]}" alt="${product.name}" class="w-full h-full object-contain p-2" onerror="this.style.display='none'; this.nextElementSibling.style.display='block';" /><div class="hidden w-full h-full">${getProductSVG(product.svgType, colorHex, accentHex, angle)}</div>`;
+      }
+      return getProductSVG(product.svgType, colorHex, accentHex, angle);
+    }
+
+    function getProductSVG(type, color = '#1F2937', accent = '#6B7280', angle = 0) {
+      const transform = angle === 1 ? 'transform="scale(-1, 1) translate(-120, 0)"' : '';
+      if (type === 'airpods-max') {
+        return `<svg viewBox="0 0 120 120" class="w-3/4 h-3/4" fill="none"><g ${transform}><path d="M30 62V48C30 31.4 43.4 18 60 18C76.6 18 90 31.4 90 48V62" stroke="#9CA3AF" stroke-width="5" stroke-linecap="round"/><rect x="20" y="54" width="18" height="34" rx="9" fill="${color}" stroke="#52525B" stroke-width="2"/><rect x="82" y="54" width="18" height="34" rx="9" fill="${color}" stroke="#52525B" stroke-width="2"/></g></svg>`;
+      }
+      if (type === 'airpods-pro' || type === 'airpods-classic') {
+        return `<svg viewBox="0 0 120 120" class="w-3/4 h-3/4" fill="none"><g ${transform}><rect x="28" y="34" width="64" height="54" rx="18" fill="#F4F4F5" stroke="#52525B" stroke-width="2.5"/><path d="M28 54H92" stroke="#D4D4D8" stroke-width="2"/><circle cx="60" cy="68" r="2.5" fill="#10B981"/><rect x="46" y="42" width="10" height="8" rx="4" fill="#18181B"/><rect x="64" y="42" width="10" height="8" rx="4" fill="#18181B"/></g></svg>`;
+      }
+      if (type === 'watch-series' || type === 'watch-ultra') {
+        const isUltra = type === 'watch-ultra';
+        return `<svg viewBox="0 0 120 120" class="w-3/4 h-3/4" fill="none"><g ${transform}><path d="M46 16H74L72 34H48L46 16Z" fill="${color}"/><path d="M46 104H74L72 86H48L46 104Z" fill="${color}"/><rect x="36" y="32" width="48" height="56" rx="${isUltra ? '11' : '14'}" fill="#09090B" stroke="${isUltra ? '#D97706' : '#71717A'}" stroke-width="2.5"/><circle cx="60" cy="60" r="14" stroke="#3F3F46" stroke-width="2"/><path d="M60 51V60L66 64" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round"/></g></svg>`;
+      }
+      if (type === 'dyson-hd08') {
+        return `<svg viewBox="0 0 120 120" class="w-3/4 h-3/4" fill="none"><g ${transform}><rect x="54" y="52" width="12" height="48" rx="5" fill="${accent}"/><rect x="34" y="28" width="52" height="28" rx="14" fill="${color}"/><circle cx="60" cy="42" r="8" fill="#18181B" stroke="#71717A" stroke-width="2"/></g></svg>`;
+      }
+      return `<svg viewBox="0 0 120 120" class="w-3/4 h-3/4" fill="none"><g ${transform}><rect x="53" y="18" width="14" height="84" rx="7" fill="${color}"/><rect x="55" y="24" width="10" height="26" rx="4" fill="#D4D4D8"/><circle cx="60" cy="74" r="3" fill="#FFFFFF"/></g></svg>`;
+    }
+
+    function showToast(msg) {
+      const toast = document.getElementById('toast');
+      document.getElementById('toast-text').textContent = msg;
+      toast.classList.remove('opacity-0', 'translate-y-2');
+      toast.classList.add('opacity-100', 'translate-y-0');
+      clearTimeout(window._toastTimer);
+      window._toastTimer = setTimeout(() => {
+        toast.classList.remove('opacity-100', 'translate-y-0');
+        toast.classList.add('opacity-0', 'translate-y-2');
+      }, 2200);
+    }
+
+    function updateBadges() {
+      const totalItems = state.cart.reduce((sum, item) => sum + item.qty, 0);
+      const headerBadge = document.getElementById('header-cart-badge');
+      const navBadge = document.getElementById('nav-cart-badge');
+      const favDot = document.getElementById('nav-fav-dot');
+
+      if (totalItems > 0) {
+        headerBadge.textContent = totalItems;
+        headerBadge.classList.remove('hidden');
+        navBadge.textContent = totalItems;
+        navBadge.classList.remove('hidden');
+      } else {
+        headerBadge.classList.add('hidden');
+        navBadge.classList.add('hidden');
+      }
+
+      if (state.favorites.length > 0) {
+        favDot.classList.remove('hidden');
+      } else {
+        favDot.classList.add('hidden');
+      }
+    }
+
+    // =========================================================================
+    // 4. НАВИГАЦИЯ И ФИЛЬТРАЦИЯ
+    // =========================================================================
+    function switchTab(tab) {
+      state.activeTab = tab;
+      document.querySelectorAll('.nav-btn').forEach(btn => {
+        if (btn.dataset.tab === tab) {
+          btn.classList.remove('text-zinc-500');
+          btn.classList.add('text-white');
+        } else {
+          btn.classList.remove('text-white');
+          btn.classList.add('text-zinc-500');
+        }
+      });
+      renderMain();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function toggleSearch() {
+      const box = document.getElementById('search-bar-container');
+      box.classList.toggle('hidden');
+      if (!box.classList.contains('hidden')) {
+        document.getElementById('search-input').focus();
+      }
+    }
+
+    function handleSearch(val) {
+      state.searchQuery = val.trim().toLowerCase();
+      if (state.activeTab !== 'shop') {
+        switchTab('shop');
+      } else {
+        renderMain();
+      }
+    }
+
+    function clearSearch() {
+      state.searchQuery = '';
+      document.getElementById('search-input').value = '';
+      renderMain();
+    }
+
+    function selectCategory(cat) {
+      state.selectedCategory = cat;
+      renderMain();
+    }
+
+    function toggleFavorite(e, productId) {
+      if (e) e.stopPropagation();
+      const idx = state.favorites.indexOf(productId);
+      if (idx === -1) {
+        state.favorites.push(productId);
+        showToast('Додано до обраного');
+      } else {
+        state.favorites.splice(idx, 1);
+        showToast('Видалено з обраного');
+      }
+      saveState();
+      renderMain();
+      if (state.activeProduct && state.activeProduct.id === productId) {
+        renderProductModal();
+      }
+    }
+
+    function getFilteredProducts() {
+      let list = [...PRODUCTS];
+      if (state.selectedCategory !== 'Всі') {
+        list = list.filter(p => p.category === state.selectedCategory);
+      }
+      if (state.maxPriceFilter < 20000) {
+        list = list.filter(p => {
+          const minPrice = p.variants && p.variants.length > 0
+            ? Math.min(...p.variants.map(v => v.retailPrice))
+            : p.retailPrice;
+          return minPrice <= state.maxPriceFilter;
+        });
+      }
+      if (state.searchQuery) {
+        list = list.filter(p =>
+          p.name.toLowerCase().includes(state.searchQuery) ||
+          p.code.toLowerCase().includes(state.searchQuery) ||
+          p.category.toLowerCase().includes(state.searchQuery)
+        );
+      }
+      if (state.sortBy === 'price-asc') {
+        list.sort((a, b) => a.retailPrice - b.retailPrice);
+      } else if (state.sortBy === 'price-desc') {
+        list.sort((a, b) => b.retailPrice - a.retailPrice);
+      }
+      return list;
+    }
+
+    // =========================================================================
+    // 5. КАРТКА ТОВАРУ В СІТЦІ (ТЕМНА ТЕМА)
+    // =========================================================================
+    function renderProductCard(product) {
+      const isFav = state.favorites.includes(product.id);
+      const defaultColor = product.colors && product.colors[0] ? product.colors[0].hex : undefined;
+      const defaultAccent = product.colors && product.colors[0] ? product.colors[0].accent : undefined;
+
+      const minRetail = product.variants && product.variants.length > 0
+        ? Math.min(...product.variants.map(v => v.retailPrice))
+        : product.retailPrice;
+      const hasDiffPrices = product.variants && product.variants.length > 1 &&
+        new Set(product.variants.map(v => v.retailPrice)).size > 1;
+
+      return `
+        <div onclick="openProduct('${product.id}')" class="bg-[#121215] border border-zinc-800 rounded-[12px] overflow-hidden flex flex-col justify-between cursor-pointer hover:border-zinc-600 transition active:scale-[0.99]">
+          <div>
+            <!-- Верхня область із зображенням та кнопкою Обране -->
+            <div class="relative aspect-square bg-[#18181B] flex items-center justify-center border-b border-zinc-800/80">
+              ${renderProductMedia(product, defaultColor, defaultAccent, 0, 0)}
+              <button onclick="toggleFavorite(event, '${product.id}')" aria-label="В обране" class="absolute top-2.5 right-2.5 w-8 h-8 rounded-full bg-zinc-900/90 border border-zinc-700 flex items-center justify-center hover:scale-105 transition">
+                <svg class="w-4 h-4 ${isFav ? 'text-red-500 fill-red-500' : 'text-zinc-400'}" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M12 20.5s-7-4.5-9-9.2C1.4 7.6 4.2 4.5 7.5 4.5c2 0 3.7 1.1 4.5 2.7.8-1.6 2.5-2.7 4.5-2.7 3.3 0 6.1 3.1 4.5 6.8-2 4.7-9 9.2-9 9.2z"></path>
+                </svg>
+              </button>
+            </div>
+
+            <!-- Артикул і назва -->
+            <div class="px-3 pt-3 pb-3">
+              <h3 class="text-[13px] sm:text-sm font-medium text-zinc-100 leading-snug line-clamp-2 min-h-[36px]">
+                <span class="text-zinc-500 font-normal mr-1">${product.code}</span>${product.name}
+              </h3>
+
+              <!-- Роздрібна ціна по центру -->
+              <div class="mt-2.5 text-center">
+                <div class="text-sm sm:text-base font-bold text-white">
+                  ${hasDiffPrices ? 'від ' : ''}${formatPrice(minRetail)} ${STORE_CONFIG.currency}
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Нижній рядок "Обрати >" -->
+          <div class="px-3 py-2.5 border-t border-zinc-800/80 flex items-center justify-between text-xs sm:text-[13px] font-medium text-zinc-200">
+            <span>Обрати</span>
+            <svg class="w-4 h-4 text-zinc-500" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"></path>
+            </svg>
+          </div>
+        </div>
+      `;
+    }
+
+    // =========================================================================
+    // 6. ПОВНОЕКРАННА СТОРІНКА ТОВАРУ
+    // =========================================================================
+    function openProduct(productId) {
+      const product = PRODUCTS.find(p => p.id === productId);
+      if (!product) return;
+      state.activeProduct = product;
+      state.selectedColorIdx = 0;
+      state.selectedVariantIdx = 0;
+      state.selectedThumbIdx = 0;
+
+      const modal = document.getElementById('product-modal');
+      modal.classList.remove('hidden');
+      document.body.style.overflow = 'hidden';
+      renderProductModal();
+    }
+
+    function closeProduct() {
+      const modal = document.getElementById('product-modal');
+      modal.classList.add('hidden');
+      document.body.style.overflow = '';
+      state.activeProduct = null;
+    }
+
+    function selectModalColor(idx) {
+      state.selectedColorIdx = idx;
+      renderProductModal();
+    }
+
+    function selectModalVariant(idx) {
+      state.selectedVariantIdx = idx;
+      renderProductModal();
+    }
+
+    function selectModalThumb(idx) {
+      state.selectedThumbIdx = idx;
+      renderProductModal();
+    }
+
+    function getCurrentProductPrice(product) {
+      if (product.variants && product.variants.length > 0) {
+        const v = product.variants[state.selectedVariantIdx] || product.variants[0];
+        return v.retailPrice;
+      }
+      return product.retailPrice;
+    }
+
+    function renderProductModal() {
+      const p = state.activeProduct;
+      if (!p) return;
+
+      const isFav = state.favorites.includes(p.id);
+      const selectedColor = p.colors && p.colors.length > 0 ? p.colors[state.selectedColorIdx] : null;
+      const retailPrice = getCurrentProductPrice(p);
+
+      // Формируем ракурсы превью для миниатюр снизу
+      const thumbs = (p.images && p.images.length > 0)
+        ? p.images.map((src, idx) => ({ imgIdx: idx, angle: 0, color: selectedColor ? selectedColor.hex : undefined, accent: selectedColor ? selectedColor.accent : undefined }))
+        : [
+            { imgIdx: 0, angle: 0, color: selectedColor ? selectedColor.hex : undefined, accent: selectedColor ? selectedColor.accent : undefined },
+            { imgIdx: 0, angle: 1, color: selectedColor ? selectedColor.hex : undefined, accent: selectedColor ? selectedColor.accent : undefined },
+            ...(p.colors && p.colors.length > 1
+              ? p.colors.map(c => ({ imgIdx: 0, angle: 0, color: c.hex, accent: c.accent }))
+              : [{ imgIdx: 0, angle: 0, color: '#9CA3AF', accent: '#374151' }])
+          ].slice(0, 4);
+
+      const currentThumb = thumbs[state.selectedThumbIdx] || thumbs[0];
+
+      document.getElementById('product-modal-content').innerHTML = `
+        <!-- Верхня панель навігації картки -->
+        <div class="sticky top-0 z-20 bg-[#09090B]/95 backdrop-blur-md px-4 py-3 flex items-center justify-between">
+          <button onclick="closeProduct()" aria-label="Назад" class="w-9 h-9 rounded-full bg-zinc-800 hover:bg-zinc-700 text-white flex items-center justify-center transition">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"></path>
+            </svg>
+          </button>
+
+          <button onclick="toggleFavorite(event, '${p.id}')" aria-label="В обране" class="w-9 h-9 rounded-full bg-zinc-900 border border-zinc-800 hover:bg-zinc-800 flex items-center justify-center transition">
+            <svg class="w-4 h-4 ${isFav ? 'text-red-500 fill-red-500' : 'text-zinc-400'}" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 20.5s-7-4.5-9-9.2C1.4 7.6 4.2 4.5 7.5 4.5c2 0 3.7 1.1 4.5 2.7.8-1.6 2.5-2.7 4.5-2.7 3.3 0 6.1 3.1 4.5 6.8-2 4.7-9 9.2-9 9.2z"></path>
+            </svg>
+          </button>
+        </div>
+
+        <div class="px-4 sm:px-6 space-y-5">
+          <!-- Заголовок зверху -->
+          <h1 class="text-base sm:text-lg font-semibold text-white">
+            ${p.code} ${p.name}
+          </h1>
+
+          <!-- Велике фото товару по центру -->
+          <div class="w-full max-w-xs mx-auto aspect-square bg-[#18181B] rounded-2xl border border-zinc-800 flex items-center justify-center">
+            ${renderProductMedia(p, currentThumb.color, currentThumb.accent, currentThumb.angle, currentThumb.imgIdx)}
+          </div>
+
+          <!-- Ряд клікабельних мініатюр під фото -->
+          <div class="flex items-center gap-2.5 overflow-x-auto no-scrollbar py-1">
+            ${thumbs.map((t, idx) => `
+              <button onclick="selectModalThumb(${idx})" class="w-14 h-14 shrink-0 rounded-xl bg-[#18181B] border ${state.selectedThumbIdx === idx ? 'border-white ring-1 ring-white' : 'border-zinc-800'} p-1 flex items-center justify-center transition">
+                ${renderProductMedia(p, t.color, t.accent, t.angle, t.imgIdx)}
+              </button>
+            `).join('')}
+          </div>
+
+          <!-- Повтор заголовка перед блоком ціни -->
+          <div class="text-base sm:text-lg font-semibold text-white pt-1">
+            ${p.code} ${p.name}
+          </div>
+
+          <!-- Картка ціни з рамкою -->
+          <div class="border border-zinc-800 rounded-[12px] p-4 bg-[#121215]">
+            <div class="flex items-center justify-between text-sm">
+              <span class="text-zinc-400">Ціна:</span>
+              <span class="font-bold text-white text-base">${formatPrice(retailPrice)} ${STORE_CONFIG.currency}</span>
+            </div>
+          </div>
+
+          <!-- Вибір кольору (якщо є) -->
+          ${p.colors && p.colors.length > 0 ? `
+            <div class="space-y-2.5">
+              <div class="text-xs font-semibold text-white">
+                Кольори: <span class="font-normal text-zinc-400">${selectedColor ? selectedColor.name : ''}</span>
+              </div>
+              <div class="flex items-center gap-3 flex-wrap">
+                ${p.colors.map((c, idx) => `
+                  <button onclick="selectModalColor(${idx})" title="${c.name}" class="w-8 h-8 rounded-full border border-zinc-600 flex items-center justify-center transition ${state.selectedColorIdx === idx ? 'ring-2 ring-offset-2 ring-offset-[#09090B] ring-white' : 'opacity-80 hover:opacity-100'}" style="background-color: ${c.hex};">
+                    ${c.accent ? `<span class="w-3 h-3 rounded-full border border-white/50" style="background-color: ${c.accent};"></span>` : ''}
+                  </button>
+                `).join('')}
+              </div>
+            </div>
+          ` : ''}
+
+          <!-- Вибір розміру / версії (якщо є) -->
+          ${p.variants && p.variants.length > 0 ? `
+            <div class="space-y-2.5">
+              <div class="text-xs font-semibold text-white">Модифікація / Розмір</div>
+              <div class="flex items-center gap-2 flex-wrap">
+                ${p.variants.map((v, idx) => `
+                  <button onclick="selectModalVariant(${idx})" class="px-3.5 py-2 rounded-xl text-xs sm:text-sm font-medium border transition ${state.selectedVariantIdx === idx ? 'border-white bg-white text-black' : 'border-zinc-800 bg-[#121215] text-zinc-200 hover:border-zinc-600'}">
+                    ${v.label}
+                  </button>
+                `).join('')}
+              </div>
+            </div>
+          ` : ''}
+
+          <!-- Дві великі кнопки в ряд -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2">
+            <button onclick="addActiveProductToCart(false)" class="w-full py-3.5 px-5 rounded-xl bg-white hover:bg-zinc-200 text-black font-semibold text-sm transition active:scale-[0.99]">
+              Додати в кошик
+            </button>
+            <button onclick="addActiveProductToCart(true)" class="w-full py-3.5 px-5 rounded-xl bg-[#121215] hover:bg-zinc-800 text-white border border-zinc-700 font-semibold text-sm transition active:scale-[0.99]">
+              Купити зараз
+            </button>
+          </div>
+
+          <!-- Роздільна лінія та блок Опис -->
+          <div class="border-t border-zinc-800 pt-5 grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div class="text-xs font-medium text-zinc-400">Опис:</div>
+            <div class="sm:col-span-2 text-xs sm:text-sm text-zinc-200 leading-relaxed whitespace-pre-line">
+              ${p.description}
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    // =========================================================================
+    // 7. КОШИК ТА ОФОРМЛЕННЯ ЗАМОВЛЕННЯ В TELEGRAM
+    // =========================================================================
+    function addActiveProductToCart(buyNow = false) {
+      const p = state.activeProduct;
+      if (!p) return;
+
+      const colorObj = p.colors && p.colors.length > 0 ? p.colors[state.selectedColorIdx] : null;
+      const variantObj = p.variants && p.variants.length > 0 ? p.variants[state.selectedVariantIdx] : null;
+      const retailPrice = getCurrentProductPrice(p);
+
+      const itemKey = `${p.id}_${colorObj ? colorObj.name : ''}_${variantObj ? variantObj.label : ''}`;
+      const existing = state.cart.find(item => item.key === itemKey);
+
+      if (existing) {
+        existing.qty += 1;
+      } else {
+        state.cart.push({
+          key: itemKey,
+          productId: p.id,
+          code: p.code,
+          name: p.name,
+          svgType: p.svgType,
+          images: p.images || [],
+          colorName: colorObj ? colorObj.name : '',
+          colorHex: colorObj ? colorObj.hex : undefined,
+          colorAccent: colorObj ? colorObj.accent : undefined,
+          variantLabel: variantObj ? variantObj.label : '',
+          retailPrice,
+          qty: 1
+        });
+      }
+
+      saveState();
+
+      if (buyNow) {
+        closeProduct();
+        switchTab('cart');
+      } else {
+        showToast('Товар додано до кошика');
+      }
+    }
+
+    function updateCartQty(key, delta) {
+      const idx = state.cart.findIndex(i => i.key === key);
+      if (idx === -1) return;
+      state.cart[idx].qty += delta;
+      if (state.cart[idx].qty <= 0) {
+        state.cart.splice(idx, 1);
+      }
+      saveState();
+      renderMain();
+    }
+
+    function updateCustomerField(field, value) {
+      state.customer[field] = value;
+      saveState();
+    }
+
+    function buildOrderMessage() {
+      const lines = [
+        `🛒 Нове замовлення — ${STORE_CONFIG.storeName}`,
+        ``
+      ];
+
+      let total = 0;
+      state.cart.forEach((item, i) => {
+        const unitPrice = item.retailPrice;
+        const lineSum = unitPrice * item.qty;
+        total += lineSum;
+        const details = [item.colorName, item.variantLabel].filter(Boolean).join(', ');
+        lines.push(`${i + 1}. [${item.code}] ${item.name}${details ? ` (${details})` : ''}`);
+        lines.push(`   ${item.qty} шт. × ${formatPrice(unitPrice)} ${STORE_CONFIG.currency} = ${formatPrice(lineSum)} ${STORE_CONFIG.currency}`);
+      });
+
+      lines.push(``);
+      lines.push(`💰 Разом: ${formatPrice(total)} ${STORE_CONFIG.currency}`);
+      lines.push(``);
+      lines.push(`👤 Отримувач: ${state.customer.name || 'Не вказано'}`);
+      lines.push(`📞 Телефон: ${state.customer.phone || 'Не вказано'}`);
+      lines.push(`🚚 Доставка (Нова Пошта): ${state.customer.delivery || 'Не вказано'}`);
+      if (state.customer.comment) {
+        lines.push(`💬 Коментар: ${state.customer.comment}`);
+      }
+
+      return lines.join('\n');
+    }
+
+    function copyOrderText() {
+      const text = buildOrderMessage();
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        document.execCommand('copy');
+        showToast('Текст замовлення скопійовано');
+      } catch (err) {
+        showToast('Не вдалося скопіювати');
+      }
+      document.body.removeChild(ta);
+    }
+
+    function submitOrderToTelegram() {
+      if (state.cart.length === 0) return;
+      const text = buildOrderMessage();
+      const total = state.cart.reduce((acc, item) => acc + item.retailPrice * item.qty, 0);
+
+      // Зберігаємо замовлення в історію замовлень профілю
+      state.orders.unshift({
+        id: Math.floor(100000 + Math.random() * 900000),
+        date: new Date().toLocaleDateString('uk-UA', { day: '2-digit', month: '2-digit', year: 'numeric' }),
+        total,
+        itemsCount: state.cart.reduce((s, i) => s + i.qty, 0),
+        items: state.cart.map(i => `${i.name}${i.variantLabel ? ' (' + i.variantLabel + ')' : ''} ×${i.qty}`)
+      });
+      saveState();
+
+      const manager = (state.managerUsername || STORE_CONFIG.managerUsername).replace(/^@/, '');
+      const encodedText = encodeURIComponent(text);
+      const tgUrl = `${buildTelegramUrl(manager)}?text=${encodedText}`;
+
+      if (tg && tg.openTelegramLink) {
+        tg.openTelegramLink(tgUrl);
+      } else {
+        window.open(tgUrl, '_blank');
+      }
+    }
+
+    function openSupportTelegram() {
+      const manager = (state.managerUsername || STORE_CONFIG.managerUsername).replace(/^@/, '');
+      const text = encodeURIComponent(`Вітаю! Потрібна консультація щодо товарів у ${STORE_CONFIG.storeName}.`);
+      const tgUrl = `${buildTelegramUrl(manager)}?text=${text}`;
+
+      if (tg && tg.openTelegramLink) {
+        tg.openTelegramLink(tgUrl);
+      } else {
+        window.open(tgUrl, '_blank');
+      }
+    }
+
+    // =========================================================================
+    // 8. РЕНДЕРИНГ ВКЛАДОК (МАГАЗИН, ФІЛЬТРИ, ОБРАНЕ, КОШИК)
+    // =========================================================================
+    function renderMain() {
+      const container = document.getElementById('main-content');
+
+      // --- ВКЛАДКА 1: МАГАЗИН ---
+      if (state.activeTab === 'shop') {
+        const categories = ['Всі', 'Навушники', 'Годинники', 'Дайсони'];
+        const products = getFilteredProducts();
+
+        container.innerHTML = `
+          <div class="animate-fade">
+            <!-- Категорії -->
+            <div class="px-4 pt-3 pb-2 flex items-center gap-2 overflow-x-auto no-scrollbar">
+              ${categories.map(cat => `
+                <button onclick="selectCategory('${cat}')" class="px-4 py-2 rounded-xl text-xs sm:text-sm font-medium whitespace-nowrap border transition ${state.selectedCategory === cat ? 'bg-white text-black border-white' : 'bg-[#121215] text-zinc-200 border-zinc-800 hover:border-zinc-600'}">
+                  ${cat}
+                </button>
+              `).join('')}
+            </div>
+
+            <!-- Сітка товарів 2 колонки -->
+            ${products.length > 0 ? `
+              <div class="px-4 pt-2 pb-6 grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-4">
+                ${products.map(p => renderProductCard(p)).join('')}
+              </div>
+            ` : `
+              <div class="px-4 py-16 text-center space-y-3">
+                <div class="text-sm font-medium text-white">За вашим запитом нічого не знайдено</div>
+                <button onclick="clearSearch(); selectCategory('Всі');" class="px-4 py-2 rounded-xl bg-white text-black text-xs font-semibold">
+                  Скинути фільтри
+                </button>
+              </div>
+            `}
+          </div>
+        `;
+        return;
+      }
+
+      // --- ВКЛАДКА 2: ФІЛЬТРИ ---
+      if (state.activeTab === 'filters') {
+        const categories = ['Всі', 'Навушники', 'Годинники', 'Дайсони'];
+        container.innerHTML = `
+          <div class="p-4 sm:p-6 space-y-6 animate-fade">
+            <h2 class="text-lg font-bold text-white">Фільтри та сортування</h2>
+
+            <div class="bg-[#121215] border border-zinc-800 rounded-2xl p-4 space-y-4">
+              <div class="text-xs font-semibold uppercase tracking-wider text-zinc-400">Категорія товарів</div>
+              <div class="grid grid-cols-2 gap-2.5">
+                ${categories.map(cat => `
+                  <button onclick="state.selectedCategory='${cat}'; renderMain();" class="py-2.5 px-3 rounded-xl text-xs sm:text-sm font-medium border text-left transition ${state.selectedCategory === cat ? 'bg-white text-black border-white' : 'bg-[#18181B] text-zinc-200 border-zinc-800'}">
+                    ${cat}
+                  </button>
+                `).join('')}
+              </div>
+            </div>
+
+            <div class="bg-[#121215] border border-zinc-800 rounded-2xl p-4 space-y-3">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-semibold uppercase tracking-wider text-zinc-400">Ціна до</span>
+                <span class="text-sm font-bold text-white">${state.maxPriceFilter >= 20000 ? 'Будь-яка' : formatPrice(state.maxPriceFilter) + ' ' + STORE_CONFIG.currency}</span>
+              </div>
+              <input type="range" min="1500" max="20000" step="500" value="${state.maxPriceFilter}" oninput="state.maxPriceFilter=Number(this.value); renderMain();" class="w-full accent-white cursor-pointer" />
+              <div class="flex justify-between text-[11px] text-zinc-500">
+                <span>1 500 ${STORE_CONFIG.currency}</span>
+                <span>20 000 ${STORE_CONFIG.currency}</span>
+              </div>
+            </div>
+
+            <div class="bg-[#121215] border border-zinc-800 rounded-2xl p-4 space-y-4">
+              <div class="text-xs font-semibold uppercase tracking-wider text-zinc-400">Сортування за ціною</div>
+              <div class="space-y-2">
+                ${[
+                  { id: 'default', label: 'За замовчуванням (за артикулом)' },
+                  { id: 'price-asc', label: 'Спочатку дешевші' },
+                  { id: 'price-desc', label: 'Спочатку дорожчі' }
+                ].map(opt => `
+                  <button onclick="state.sortBy='${opt.id}'; renderMain();" class="w-full py-3 px-4 rounded-xl text-xs sm:text-sm font-medium border flex items-center justify-between transition ${state.sortBy === opt.id ? 'border-white bg-zinc-800/70 text-white' : 'border-zinc-800 text-zinc-400'}">
+                    <span>${opt.label}</span>
+                    ${state.sortBy === opt.id ? '<span class="w-2.5 h-2.5 rounded-full bg-white"></span>' : ''}
+                  </button>
+                `).join('')}
+              </div>
+            </div>
+
+            <div class="flex gap-2.5">
+              <button onclick="state.selectedCategory='Всі'; state.maxPriceFilter=20000; state.sortBy='default'; renderMain();" class="px-4 py-3.5 rounded-xl bg-[#121215] border border-zinc-800 text-white font-semibold text-sm">
+                Скинути
+              </button>
+              <button onclick="switchTab('shop')" class="flex-1 py-3.5 rounded-xl bg-white text-black font-semibold text-sm">
+                Показати товари (${getFilteredProducts().length})
+              </button>
+            </div>
+          </div>
+        `;
+        return;
+      }
+
+      // --- ВКЛАДКА 3: ОБРАНЕ ---
+      if (state.activeTab === 'favorites') {
+        const favProducts = PRODUCTS.filter(p => state.favorites.includes(p.id));
+        container.innerHTML = `
+          <div class="p-4 space-y-4 animate-fade">
+            <h2 class="text-lg font-bold text-white">Обране (${favProducts.length})</h2>
+            ${favProducts.length > 0 ? `
+              <div class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-4">
+                ${favProducts.map(p => renderProductCard(p)).join('')}
+              </div>
+            ` : `
+              <div class="bg-[#121215] border border-zinc-800 rounded-2xl p-10 text-center space-y-3">
+                <p class="text-sm text-zinc-400">В обраному поки немає товарів. Натисніть на сердечко на картці товару, щоб зберегти його.</p>
+                <button onclick="switchTab('shop')" class="px-5 py-2.5 rounded-xl bg-white text-black text-xs font-semibold">
+                  Перейти до магазину
+                </button>
+              </div>
+            `}
+          </div>
+        `;
+        return;
+      }
+
+      // --- ВКЛАДКА 4: КОШИК ТА ОФОРМЛЕННЯ ---
+      if (state.activeTab === 'cart') {
+        const totalSum = state.cart.reduce((acc, item) => acc + item.retailPrice * item.qty, 0);
+
+        container.innerHTML = `
+          <div class="p-4 sm:p-6 space-y-5 animate-fade">
+            <div class="flex items-center justify-between">
+              <h2 class="text-lg font-bold text-white">Кошик</h2>
+              ${state.cart.length > 0 ? `<span class="text-xs text-zinc-400">${state.cart.reduce((s, i) => s + i.qty, 0)} шт.</span>` : ''}
+            </div>
+
+            ${state.cart.length === 0 ? `
+              <div class="bg-[#121215] border border-zinc-800 rounded-2xl p-10 text-center space-y-3">
+                <p class="text-sm text-zinc-400">Ваш кошик порожній</p>
+                <button onclick="switchTab('shop')" class="px-5 py-2.5 rounded-xl bg-white text-black text-xs font-semibold">
+                  Обрати товари
+                </button>
+              </div>
+            ` : `
+              <!-- Список позицій -->
+              <div class="space-y-3">
+                ${state.cart.map(item => {
+                  const unitPrice = item.retailPrice;
+                  return `
+                    <div class="bg-[#121215] border border-zinc-800 rounded-2xl p-3.5 flex items-center gap-3.5">
+                      <div class="w-16 h-16 rounded-xl bg-[#18181B] border border-zinc-800 shrink-0 flex items-center justify-center">
+                        ${renderProductMedia(item, item.colorHex, item.colorAccent, 0, 0)}
+                      </div>
+                      <div class="flex-1 min-w-0">
+                        <div class="text-xs sm:text-sm font-semibold text-white truncate">${item.code} ${item.name}</div>
+                        ${(item.colorName || item.variantLabel) ? `
+                          <div class="text-xs text-zinc-400 mt-0.5">${[item.colorName, item.variantLabel].filter(Boolean).join(' • ')}</div>
+                        ` : ''}
+                        <div class="text-sm font-bold text-white mt-1.5">${formatPrice(unitPrice * item.qty)} ${STORE_CONFIG.currency}</div>
+                      </div>
+                      <!-- Лічильник кількості -->
+                      <div class="flex items-center gap-2 bg-[#18181B] border border-zinc-800 rounded-xl px-2 py-1">
+                        <button onclick="updateCartQty('${item.key}', -1)" class="w-6 h-6 flex items-center justify-center text-sm font-bold text-white">−</button>
+                        <span class="text-xs font-semibold w-4 text-center text-white">${item.qty}</span>
+                        <button onclick="updateCartQty('${item.key}', 1)" class="w-6 h-6 flex items-center justify-center text-sm font-bold text-white">+</button>
+                      </div>
+                    </div>
+                  `;
+                }).join('')}
+              </div>
+
+              <!-- Дані для відправки -->
+              <div class="bg-[#121215] border border-zinc-800 rounded-2xl p-4 space-y-3">
+                <div class="text-sm font-semibold text-white">Дані для доставки</div>
+                <input type="text" value="${state.customer.name}" oninput="updateCustomerField('name', this.value)" placeholder="Ім'я та Прізвище отримувача" class="w-full bg-[#18181B] border border-zinc-800 rounded-xl px-3.5 py-2.5 text-sm text-white placeholder-zinc-500 focus:outline-none focus:border-zinc-500" />
+                <input type="tel" value="${state.customer.phone}" oninput="updateCustomerField('phone', this.value)" placeholder="Номер телефону (+380...)" class="w-full bg-[#18181B] border border-zinc-800 rounded-xl px-3.5 py-2.5 text-sm text-white placeholder-zinc-500 focus:outline-none focus:border-zinc-500" />
+                <input type="text" value="${state.customer.delivery}" oninput="updateCustomerField('delivery', this.value)" placeholder="Місто та відділення Нової Пошти" class="w-full bg-[#18181B] border border-zinc-800 rounded-xl px-3.5 py-2.5 text-sm text-white placeholder-zinc-500 focus:outline-none focus:border-zinc-500" />
+                <input type="text" value="${state.customer.comment || ''}" oninput="updateCustomerField('comment', this.value)" placeholder="Коментар до замовлення (необов'язково)" class="w-full bg-[#18181B] border border-zinc-800 rounded-xl px-3.5 py-2.5 text-sm text-white placeholder-zinc-500 focus:outline-none focus:border-zinc-500" />
+              </div>
+
+              <!-- Разом та кнопки оформлення -->
+              <div class="bg-[#121215] border border-zinc-800 rounded-2xl p-4 space-y-4">
+                <div class="flex items-center justify-between">
+                  <span class="text-sm text-zinc-400">Разом до сплати:</span>
+                  <span class="text-lg font-extrabold text-white">${formatPrice(totalSum)} ${STORE_CONFIG.currency}</span>
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  <button onclick="submitOrderToTelegram()" class="w-full py-3.5 px-4 rounded-xl bg-white hover:bg-zinc-200 text-black font-semibold text-sm flex items-center justify-center gap-2 transition">
+                    <span>Оформити в Telegram</span>
+                  </button>
+                  <button onclick="copyOrderText()" class="w-full py-3.5 px-4 rounded-xl bg-[#18181B] hover:bg-zinc-800 text-white border border-zinc-700 font-semibold text-sm transition">
+                    Скопіювати замовлення
+                  </button>
+                </div>
+              </div>
+            `}
+          </div>
+        `;
+        return;
+      }
+
+      // --- ВКЛАДКА 5: ПРОФІЛЬ (ІСТОРІЯ ЗАМОВЛЕНЬ ТА ПІДТРИМКА) ---
+      if (state.activeTab === 'profile') {
+        const tgUser = tg && tg.initDataUnsafe && tg.initDataUnsafe.user ? tg.initDataUnsafe.user : null;
+        const userName = tgUser
+          ? [tgUser.first_name, tgUser.last_name].filter(Boolean).join(' ')
+          : (state.customer.name || 'Клієнт KANTORA');
+        const userHandle = tgUser && tgUser.username ? `@${tgUser.username}` : 'Telegram Mini App';
+
+        container.innerHTML = `
+          <div class="p-4 sm:p-6 space-y-5 animate-fade">
+            <!-- Картка користувача -->
+            <div class="bg-[#121215] border border-zinc-800 rounded-2xl p-4 flex items-center gap-3.5">
+              <div class="w-12 h-12 rounded-full bg-white text-black font-bold text-base flex items-center justify-center shrink-0">
+                ${userName.charAt(0).toUpperCase()}
+              </div>
+              <div class="min-w-0">
+                <div class="text-base font-bold text-white truncate">${userName}</div>
+                <div class="text-xs text-zinc-400 truncate">${userHandle}</div>
+              </div>
+            </div>
+
+            <!-- Підтримка -->
+            <div class="bg-[#121215] border border-zinc-800 rounded-2xl p-4 space-y-3">
+              <div class="flex items-center justify-between">
+                <div>
+                  <div class="text-sm font-semibold text-white">Служба підтримки</div>
+                  <div class="text-xs text-zinc-400 mt-0.5">Допомога з вибором товару та статусом доставки</div>
+                </div>
+              </div>
+              <button onclick="openSupportTelegram()" class="w-full py-3 px-4 rounded-xl bg-white hover:bg-zinc-200 text-black font-semibold text-sm flex items-center justify-center gap-2 transition">
+                <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 24 24">
+                  <path d="M11.944 0A12 12 0 0 0 0 12a12 12 0 0 0 12 12 12 12 0 0 0 12-12A12 12 0 0 0 12 0a12 12 0 0 0-.056 0zm4.962 7.224c.1-.002.321.023.465.14a.506.506 0 0 1 .171.325c.016.093.036.306.02.472-.18 1.898-.962 6.502-1.36 8.627-.168.9-.499 1.201-.82 1.23-.696.065-1.225-.46-1.9-.902-1.056-.693-1.653-1.124-2.678-1.8-1.185-.78-.417-1.21.258-1.91.177-.184 3.247-2.977 3.307-3.23.007-.032.014-.15-.056-.212s-.174-.041-.249-.024c-.106.024-1.793 1.14-5.061 3.345-.48.33-.913.49-1.302.48-.428-.008-1.252-.241-1.865-.44-.752-.245-1.349-.374-1.297-.789.027-.216.325-.437.893-.663 3.498-1.524 5.83-2.529 6.998-3.014 3.332-1.386 4.025-1.627 4.476-1.635z"/>
+                </svg>
+                <span>Написати в підтримку</span>
+              </button>
+            </div>
+
+            <!-- Історія замовлень -->
+            <div class="bg-[#121215] border border-zinc-800 rounded-2xl p-4 space-y-3">
+              <div class="flex items-center justify-between">
+                <div class="text-sm font-semibold text-white">Історія замовлень</div>
+                ${state.orders.length > 0 ? `<span class="text-xs text-zinc-400">${state.orders.length}</span>` : ''}
+              </div>
+              ${state.orders.length === 0 ? `
+                <div class="py-6 text-center space-y-2">
+                  <p class="text-xs text-zinc-400">У вас поки немає оформлених замовлень</p>
+                  <button onclick="switchTab('shop')" class="px-4 py-2 rounded-xl bg-[#18181B] border border-zinc-700 text-white text-xs font-medium hover:bg-zinc-800 transition">
+                    Перейти до каталогу
+                  </button>
+                </div>
+              ` : `
+                <div class="space-y-2.5">
+                  ${state.orders.map(o => `
+                    <div class="border border-zinc-800 bg-[#18181B] rounded-xl p-3 space-y-1.5">
+                      <div class="flex items-center justify-between text-xs">
+                        <span class="font-semibold text-white">Замовлення №${o.id}</span>
+                        <span class="text-zinc-400">${o.date}</span>
+                      </div>
+                      <div class="text-xs text-zinc-300 leading-relaxed">${o.items.join(', ')}</div>
+                      <div class="flex items-center justify-between pt-1 border-t border-zinc-800/80 text-xs">
+                        <span class="text-emerald-400 font-medium">Передано менеджеру</span>
+                        <span class="font-bold text-white">${formatPrice(o.total)} ${STORE_CONFIG.currency}</span>
+                      </div>
+                    </div>
+                  `).join('')}
+                </div>
+              `}
+            </div>
+          </div>
+        `;
+      }
+    }
+
+    // Перший запуск
+    updateBadges();
+    renderMain();
+  </script>
+</body>
+</html>
